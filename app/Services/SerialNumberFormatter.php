@@ -14,9 +14,15 @@ class SerialNumberFormatter
 {
     public const VALID_PLACEHOLDERS = ['CUSTOMER_SERIES', 'SEQUENCE', 'DATE_FORMAT', 'SERIES', 'RANDOM_SEQUENCE', 'DELIMITER', 'CUSTOMER_SEQUENCE'];
 
+    private const DEFAULT_SEQUENCE_LENGTH = 6;
+
+    private const DEFAULT_DATE_FORMAT = 'Y';
+
+    private const DEFAULT_CUSTOMER_PREFIX = 'CST';
+
     private $model;
 
-    private $ob;
+    private $modelObject;
 
     private $customer;
 
@@ -45,14 +51,14 @@ class SerialNumberFormatter
 
     public function setModelObject($id = null)
     {
-        $this->ob = $this->model::find($id);
+        $this->modelObject = $this->model::find($id);
 
-        if ($this->ob && $this->ob->sequence_number) {
-            $this->nextSequenceNumber = $this->ob->sequence_number;
+        if ($this->modelObject && $this->modelObject->sequence_number) {
+            $this->nextSequenceNumber = $this->modelObject->sequence_number;
         }
 
-        if (isset($this->ob) && isset($this->ob->customer_sequence_number) && isset($this->customer) && $this->ob->customer_id == $this->customer->id) {
-            $this->nextCustomerSequenceNumber = $this->ob->customer_sequence_number;
+        if (isset($this->modelObject) && isset($this->modelObject->customer_sequence_number) && isset($this->customer) && $this->modelObject->customer_id == $this->customer->id) {
+            $this->nextCustomerSequenceNumber = $this->modelObject->customer_sequence_number;
         }
 
         return $this;
@@ -108,11 +114,13 @@ class SerialNumberFormatter
 
     public function setNextNumbers()
     {
-        $this->nextSequenceNumber ?
-            $this->nextSequenceNumber : $this->setNextSequenceNumber();
+        if (! $this->nextSequenceNumber) {
+            $this->setNextSequenceNumber();
+        }
 
-        $this->nextCustomerSequenceNumber ?
-            $this->nextCustomerSequenceNumber : $this->setNextCustomerSequenceNumber();
+        if (! $this->nextCustomerSequenceNumber) {
+            $this->setNextCustomerSequenceNumber();
+        }
 
         return $this;
     }
@@ -157,31 +165,19 @@ class SerialNumberFormatter
     public static function getPlaceholders(string $format)
     {
         $regex = "/{{([A-Z_]{1,})(?::)?([a-zA-Z0-9_]{1,6}|.{1})?}}/";
+        preg_match_all($regex, $format, $matches, PREG_SET_ORDER);
+        $placeholders = collect();
 
-        preg_match_all($regex, $format, $placeholders);
-        array_shift($placeholders);
-        $validPlaceholders = collect();
-
-        /** @var array */
-        $mappedPlaceholders = array_map(
-            null,
-            current($placeholders),
-            end($placeholders)
-        );
-
-        foreach ($mappedPlaceholders as $placeholder) {
-            $name = current($placeholder);
-            $value = end($placeholder);
-
-            if (in_array($name, self::VALID_PLACEHOLDERS)) {
-                $validPlaceholders->push([
-                    "name" => $name,
-                    "value" => $value
+        foreach ($matches as $match) {
+            if (in_array($match[1], self::VALID_PLACEHOLDERS)) {
+                $placeholders->push([
+                    'name' => $match[1],
+                    'value' => $match[2] ?? '',
                 ]);
             }
         }
 
-        return $validPlaceholders;
+        return $placeholders;
     }
 
     /**
@@ -191,45 +187,44 @@ class SerialNumberFormatter
     {
         $serialNumber = '';
 
-        $placeholders = self::getPlaceholders($format);
-
-        foreach ($placeholders as $placeholder) {
-            $name = $placeholder['name'];
-            $value = $placeholder['value'];
-
-            switch ($name) {
-                    case "SEQUENCE":
-                        $value = $value ? $value : 6;
-                        $serialNumber .= str_pad($this->nextSequenceNumber, $value, 0, STR_PAD_LEFT);
-
-                        break;
-                    case "DATE_FORMAT":
-                        $value = $value ? $value : 'Y';
-                        $serialNumber .= date($value);
-
-                        break;
-                    case "RANDOM_SEQUENCE":
-                        $value = $value ? $value : 6;
-                        $serialNumber .= substr(bin2hex(random_bytes($value)), 0, $value);
-
-                        break;
-                    case "CUSTOMER_SERIES":
-                        if (isset($this->customer)) {
-                            $serialNumber .= $this->customer->prefix ?? 'CST';
-                        } else {
-                            $serialNumber .= 'CST';
-                        }
-
-                        break;
-                    case "CUSTOMER_SEQUENCE":
-                        $serialNumber .= str_pad($this->nextCustomerSequenceNumber, $value, 0, STR_PAD_LEFT);
-
-                        break;
-                    default:
-                        $serialNumber .= $value;
-                }
+        foreach (self::getPlaceholders($format) as $placeholder) {
+            $serialNumber .= $this->formatPlaceholder($placeholder['name'], $placeholder['value']);
         }
 
         return $serialNumber;
+    }
+
+    private function formatPlaceholder(string $name, string $value): string
+    {
+        switch ($name) {
+            case 'SEQUENCE':
+                return $this->padSequence($this->nextSequenceNumber, $value ?: self::DEFAULT_SEQUENCE_LENGTH);
+
+            case 'DATE_FORMAT':
+                return date($value ?: self::DEFAULT_DATE_FORMAT);
+
+            case 'RANDOM_SEQUENCE':
+                return $this->randomSequence($value ?: self::DEFAULT_SEQUENCE_LENGTH);
+
+            case 'CUSTOMER_SERIES':
+                return $this->customer->prefix ?? self::DEFAULT_CUSTOMER_PREFIX;
+
+            case 'CUSTOMER_SEQUENCE':
+                // Preserve the existing requirement for an explicit customer sequence width.
+                return $this->padSequence($this->nextCustomerSequenceNumber, $value);
+
+            default:
+                return $value;
+        }
+    }
+
+    private function padSequence($sequence, $length): string
+    {
+        return str_pad($sequence, $length, '0', STR_PAD_LEFT);
+    }
+
+    private function randomSequence($length): string
+    {
+        return substr(bin2hex(random_bytes($length)), 0, $length);
     }
 }

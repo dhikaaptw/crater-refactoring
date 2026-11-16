@@ -1,0 +1,8 @@
+{
+    "invoice/configured": "INV-000001",
+    "invoice/custom": "DEMO-00001",
+    "estimate/configured": "EST-000001",
+    "estimate/custom": "DEMO-00001",
+    "payment/configured": "PAY-000001",
+    "payment/custom": "DEMO-00001"
+}

@@ -1,0 +1,50 @@
+PANDUAN DEMO TERBARU
+
+Tiga snapshot lokal: comparison/before, comparison/after-refactoring, comparison/after-reengineering.
+Source aplikasi before tetap dari commit upstream 05d5ce26; refactoring dari 21c4d929.
+Source RE aktif di root repo, juga disalin ke comparison/after-reengineering.
+
+Setelah clone repo GitHub, install dependency PHP dan siapkan .env root sesuai lingkungan lokal.
+Lalu jalankan: python3 reengineering/create-snapshots.py
+Script membuat snapshot jika belum ada. Folder yang sudah ada tidak ditimpa.
+Folder comparison berisi .env/dependency lokal dan diabaikan Git; jangan unggah isinya ke publik.
+
+DATABASE
+Ketiga UI sekarang memakai crater_re_before sebagai database demo bersama.
+crater_re_refactor dan crater_re_after tetap disimpan, tetapi tidak dipakai router UI.
+Pada lingkungan yang sudah dibuat, tidak perlu melakukan inisialisasi ulang.
+Pada instalasi baru, setup-databases.sql memerlukan admin MariaDB; ubah akun database sesuai .env.
+Setelah database tersedia, initialize.php before menyiapkan schema/seed untuk UI bersama.
+move-demo-databases.php adalah alat migrasi khusus lingkungan lama yang memakai prefix; bukan langkah wajib pada fresh clone.
+
+JALANKAN SERVER DARI ROOT REPO (tiga terminal):
+sh reengineering/serve.sh before          -> http://127.0.0.1:8101/login
+sh reengineering/serve.sh refactoring     -> http://127.0.0.1:8102/login
+sh reengineering/serve.sh reengineering   -> http://127.0.0.1:8103/login
+
+Akun demo bawaan seeder: admin@craterapp.com / crater@123 (khusus lokal).
+Sesi login konsisten pada ketiga port melalui adapter demo; database dan source aplikasi tetap terpisah secara konsep.
+Semua UI berbagi database DEMO, sehingga menyimpan invoice pada satu versi mengubah tampilan versi lain setelah refresh.
+
+TES
+sh refactoring-code/run-tests.sh
+Hasil formatter: 23 test / 29 assertion pada dua versi.
+CRATER_TEST_USE_PREFIX=1 sh reengineering/run-tests.sh
+Hasil workflow: before 4/8, refactoring 4/8, RE 8/8.
+Tes workflow memakai tabel r_ di crater_local, terpisah dari data UI crater_re_before.
+Di fresh clone, siapkan tabel uji dengan CRATER_TEST_USE_PREFIX=1 /opt/local/bin/php81 reengineering/initialize.php test.
+Sesuaikan pilihan database pada script bila lingkungan berbeda.
+
+BUKTI RE
+Update normal sama-sama berhasil. Untuk membuktikan manfaat RE, tunjukkan update_item_failure_rollback.
+Tes sengaja menggagalkan item kedua: versi lama menyisakan total 30000 dan 1 item; RE mempertahankan total 20000 dan 2 item.
+Kegagalan hanya disimulasikan di runner tes, bukan fitur UI produksi.
+
+SCREENSHOT
+Ambil kode before updateInvoice; model RE yang mendelegasikan ke service; transaction(), lockForUpdate(), validateUpdate(); hasil Terminal dan detail invoice.
+PDF konteks PPT: output/pdf/Konteks-Presentasi-RE-Crater.pdf.
+
+BATAS
+Bukan RE seluruh Crater. Email/PDF/file tidak termasuk rollback DB.
+Lock update belum diuji konkurensi multi-proses; penomoran create serentak belum dijamin.
+Tidak ada angka coverage/benchmark atau klaim tes browser otomatis menyeluruh.

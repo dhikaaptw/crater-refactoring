@@ -1,0 +1,53 @@
+{
+    "version": "before",
+    "database": "crater_local",
+    "table_prefix": "r_",
+    "passed": 4,
+    "total": 8,
+    "scenarios": {
+        "create_normal": {
+            "passed": true,
+            "total": 20000,
+            "items": 2,
+            "due_amount": 20000
+        },
+        "update_normal": {
+            "passed": true,
+            "total": 25000,
+            "due_amount": 25000,
+            "items": 2
+        },
+        "paid_customer_change_rejected": {
+            "passed": true,
+            "error": "customer_cannot_be_changed_after_payment_is_added"
+        },
+        "total_below_paid_rejected": {
+            "passed": true,
+            "error": "total_invoice_amount_must_be_more_than_paid_amount"
+        },
+        "create_item_failure_rollback": {
+            "passed": false,
+            "remaining_invoices": 1,
+            "remaining_items": 1
+        },
+        "update_item_failure_rollback": {
+            "passed": false,
+            "total_before": 20000,
+            "total_after": 30000,
+            "items_before": 2,
+            "items_after": 1
+        },
+        "create_tax_failure_rollback": {
+            "passed": false,
+            "remaining_invoices": 1,
+            "remaining_items": 2
+        },
+        "update_tax_failure_rollback": {
+            "passed": false,
+            "total_before": 20000,
+            "total_after": 30000,
+            "taxes_before": 1,
+            "taxes_after": 0
+        }
+    }
+}

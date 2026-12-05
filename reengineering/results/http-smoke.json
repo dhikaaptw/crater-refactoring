@@ -1,0 +1,38 @@
+[
+  {
+    "port": 8101,
+    "login_page": 200,
+    "asset_application/javascript": 200,
+    "asset_text/css": 200,
+    "csrf": 204,
+    "login_post": 204,
+    "auth_check": "1",
+    "customer_ids": [
+      1
+    ]
+  },
+  {
+    "port": 8102,
+    "login_page": 200,
+    "asset_application/javascript": 200,
+    "asset_text/css": 200,
+    "csrf": 204,
+    "login_post": 200,
+    "auth_check": "1",
+    "customer_ids": [
+      1
+    ]
+  },
+  {
+    "port": 8103,
+    "login_page": 200,
+    "asset_application/javascript": 200,
+    "asset_text/css": 200,
+    "csrf": 204,
+    "login_post": 200,
+    "auth_check": "1",
+    "customer_ids": [
+      1
+    ]
+  }
+]

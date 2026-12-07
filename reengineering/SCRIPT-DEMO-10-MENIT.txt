@@ -1,0 +1,160 @@
+PANDUAN DAN NASKAH DEMO - CRATER (10 MENIT)
+============================================================
+Gunakan sebagai catatan pribadi; tidak perlu membaca semua teks pada slide.
+Jangan membuka .env, password database, atau konfigurasi pribadi di layar presentasi.
+
+A. SIAPKAN SEBELUM PRESENTASI
+------------------------------------------------------------
+1. Buka proyek ~/Desktop/crater di VS Code.
+2. Buat empat terminal (tombol + pada panel Terminal).
+3. Jalankan server di tiga terminal terpisah. Biarkan tetap berjalan.
+
+TERMINAL 1:
+cd ~/Desktop/crater
+sh reengineering/serve.sh before
+
+TERMINAL 2:
+cd ~/Desktop/crater
+sh reengineering/serve.sh refactoring
+
+TERMINAL 3:
+cd ~/Desktop/crater
+sh reengineering/serve.sh reengineering
+
+Buka browser:
+Before       http://127.0.0.1:8101/login
+Refactoring  http://127.0.0.1:8102/login
+RE           http://127.0.0.1:8103/login
+
+Pakai akun demo yang sudah disiapkan. Tidak perlu menginisialisasi/menghapus database.
+Jika Address already in use: coba buka alamatnya; server mungkin sudah berjalan.
+Jika CSRF mismatch: tutup tab lama lalu buka jendela private baru, atau hapus cookie 127.0.0.1.
+Samakan zoom browser. Siapkan satu invoice draft tanpa pembayaran untuk demo edit.
+
+TERMINAL 4 (siapkan, jalankan saat latihan dulu):
+cd ~/Desktop/crater
+sh refactoring-code/run-tests.sh
+CRATER_TEST_USE_PREFIX=1 sh reengineering/run-tests.sh
+
+Formatter: dua kali OK (23 tests, 29 assertions).
+Workflow: before 4/8, refactoring 4/8, RE 8/8.
+Tes workflow memakai tabel r_ di crater_local, bukan data UI crater_re_before.
+
+B. URUTAN PENJELASAN + KALIMAT YANG BISA DIBACA
+------------------------------------------------------------
+
+00:00-00:40 | PERKENALAN (slide judul dan overview)
+Tunjukkan: judul, lalu gambaran fitur Crater.
+Ucapkan:
+"Kami menggunakan Crater, aplikasi open-source berbasis Laravel dan Vue untuk mengelola invoice, pelanggan, dan pembayaran. Fokus pekerjaan kami bukan seluruh aplikasi, tetapi penomoran dokumen dan alur penyimpanan invoice. Kami membandingkan versi asli, hasil refactoring sebelumnya, dan hasil re-engineering."
+
+00:40-01:40 | REFACTORING SEBELUMNYA (slide 3)
+Tunjukkan: before/after SerialNumberFormatter, cukup satu atau dua perubahan.
+Ucapkan:
+"Pada pertemuan sebelumnya, kami merapikan SerialNumberFormatter. Masalahnya antara lain penamaan kurang jelas, nilai default tersebar, dan padding angka ditulis berulang. Kami memberi nama lebih jelas, memakai konstanta, serta memisahkan method. Contohnya, aturan padding dikumpulkan ke padSequence. Pada tahap ini hasil yang diharapkan tetap sama. Tes formatter yang sama lulus 23 test dan 29 assertion pada kedua versi."
+Jika perlu: jalankan sh refactoring-code/run-tests.sh di Terminal 4.
+Jangan habiskan waktu menjelaskan seluruh R1-R7.
+
+01:40-02:50 | MASALAH YANG TERSISA (slide 4-5)
+Tunjukkan: comparison/before/app/Models/Invoice.php, baris 398-422.
+Sorot: update($data), items()->delete(), taxes()->delete(), createItems().
+Ucapkan:
+"Refactoring penomoran belum mengubah proses penyimpanan invoice. Di kode lama, invoice diperbarui, item dan pajak lama dihapus, lalu data baru dibuat. Langkah-langkah itu belum dibungkus satu transaksi di workflow ini. Jika pembuatan item gagal, perubahan sebelumnya dapat tertinggal sebagian."
+Lanjutkan dengan analogi bila perlu:
+"Misalnya satu invoice berisi apel dan jeruk. Invoice dan apel sudah tersimpan, tetapi jeruk gagal. Yang ingin kami cegah adalah invoice setengah jadi seperti itu. Risiko ini kami buktikan dengan tes kegagalan terkontrol."
+
+02:50-03:30 | MENGAPA RE DAN TAHAPANNYA (slide 6)
+Tunjukkan: diagram analisis -> rancangan -> implementasi dan pengujian.
+Ucapkan:
+"Kami memilih alur invoice karena dokumen tagihan membutuhkan data yang konsisten. Kami mempelajari alur lama, merancang tanggung jawab service dan batas transaksi, lalu mengimplementasikan serta mengujinya. Tujuan barunya: semua perubahan penyimpanan berhasil bersama atau dibatalkan bersama. Ini RE terbatas pada workflow invoice, bukan seluruh Crater."
+
+03:30-05:00 | SOLUSI DAN KODE (slide 7)
+Tunjukkan bergantian:
+1. comparison/after-reengineering/app/Models/Invoice.php:317-325.
+2. comparison/after-reengineering/app/Services/InvoiceWorkflowService.php:65-75.
+3. File service yang sama:140-153.
+Ucapkan:
+"Model tetap menyediakan method create dan update, tetapi pekerjaannya didelegasikan ke InvoiceWorkflowService. Jadi pemanggil lama tetap dapat memakai method yang sama."
+"Bagian transaction membungkus perubahan database. Jika ada exception di dalamnya, perubahan dalam transaksi di-rollback. Pada update, invoice juga dibaca ulang memakai lockForUpdate agar baris dibaca dan dikunci selama transaksi. Ini bukan klaim bahwa seluruh masalah konkurensi sudah selesai."
+"Sebelum mengubah data, validateUpdate memeriksa aturan yang sudah ada: customer tidak boleh diganti setelah pembayaran, dan total tidak boleh lebih kecil dari jumlah yang sudah dibayar."
+
+05:00-06:40 | DEMO JALUR NORMAL (slide Live Demo bisa dibuka lebih awal)
+Tunjukkan: invoice draft di browser, pilih versi RE 8103.
+1. Catat quantity, harga, dan total awal.
+2. Ubah quantity, misalnya 2 -> 3 dengan harga 100.000, tanpa pajak/diskon.
+3. Save, buka kembali, pastikan total 300.000.
+4. Jika kondisi invoice berbeda, jelaskan memakai angka aktual yang terlihat; jangan memaksakan contoh.
+Ucapkan:
+"Pada jalur normal, perubahan tetap dapat disimpan dan ditampilkan. RE tidak ditujukan untuk mengubah desain halaman. Ketiga UI saat ini berbagi database demo, sehingga refresh versi lain akan menampilkan data terbaru yang sama. Itu bukti pembacaan data bersama, bukan tiga perhitungan independen."
+Catatan: latihan edit lewat versi before dan refactoring dilakukan sebelum presentasi. Demo langsung cukup satu alur agar waktu terjaga.
+Jangan mencoba merusak invoice manual. Kegagalan diuji oleh runner terpisah.
+
+06:40-08:40 | TES KEGAGALAN + HASIL (slide 8-9)
+Tunjukkan Terminal 4, jalankan:
+CRATER_TEST_USE_PREFIX=1 sh reengineering/run-tests.sh
+
+Cari blok update_item_failure_rollback pada BEFORE lalu REENGINEERING.
+Bandingkan:
+Before/refactoring: total_before 20000 -> total_after 30000; items_before 2 -> items_after 1.
+RE: total_before 20000 -> total_after 20000; items_before 2 -> items_after 2.
+
+Ucapkan:
+"Tes ini membuat invoice contoh sendiri. Total awalnya 20.000 dengan dua item. Proses mencoba mengubah total ke 30.000, lalu script sengaja membuat penyimpanan item kedua gagal. Ini simulasi exception melalui event model, bukan kesalahan input pengguna."
+"Pada versi lama, total terlanjur berubah dan hanya satu item tersisa. Pada versi RE, seluruh perubahan dibatalkan sehingga data lama tetap utuh: total 20.000 dan dua item. Inilah manfaat utama transaksi yang kami buktikan. Angka ini adalah nilai fixture internal tes, bukan nominal yang harus sama dengan invoice di browser."
+"Dari delapan skenario, versi lama dan refactoring lulus empat skenario normal dan aturan bisnis. Empat kasus rollback belum terpenuhi. Versi RE lulus kedelapannya. Jadi 4/8 bukan berarti setengah fitur Crater rusak; pengujiannya memang berfokus pada delapan skenario ini."
+
+08:40-10:00 | KESIMPULAN, BATAS, DAN PENUTUP
+Tunjukkan slide kesimpulan atau ringkasan tabel.
+Ucapkan:
+"Refactoring sebelumnya memperjelas kode penomoran. RE sekarang memperbaiki batas penyimpanan invoice. Jalur normal tetap lulus, sedangkan empat simulasi kegagalan item dan pajak kini tidak meninggalkan perubahan sebagian."
+"Batas pekerjaan kami: hanya workflow create dan update invoice. Transaksi tidak membatalkan email atau file PDF. Konkurensi multi-proses, penomoran create serentak, dan seluruh fitur Crater belum diuji secara menyeluruh. Karena itu, kesimpulan kami dibatasi pada skenario yang telah diperiksa."
+"Terima kasih, kami siap menerima pertanyaan."
+
+C. DAFTAR POTONGAN KODE UNTUK SCREENSHOT
+------------------------------------------------------------
+Semua path relatif terhadap ~/Desktop/crater.
+
+1. SEBELUM RE, alur update bertahap:
+comparison/before/app/Models/Invoice.php
+Baris 398-422. Jika terlalu panjang, ambil 398-400 dan 416-422 sebagai dua crop.
+
+2. SESUDAH RE, transaksi create:
+comparison/after-reengineering/app/Services/InvoiceWorkflowService.php
+Baris 12-22 untuk pembukaan transaksi. Seluruh create berada di 13-62.
+
+3. SESUDAH RE, transaksi update + row lock + pemanggilan guard:
+comparison/after-reengineering/app/Services/InvoiceWorkflowService.php
+Baris 64-75. Ini pilihan terbaik untuk mengganti screenshot dashboard pada slide implementasi.
+Baris 67 transaction; baris 68 lockForUpdate; baris 71-74 pemanggilan guard.
+
+4. SESUDAH RE, isi aturan bisnis:
+comparison/after-reengineering/app/Services/InvoiceWorkflowService.php
+Baris 140-153.
+
+5. SESUDAH RE, delegasi model ke service:
+comparison/after-reengineering/app/Models/Invoice.php
+Baris 317-325.
+
+Di VS Code: buka file, tekan Ctrl+G, lalu masukkan nomor baris.
+Perbesar font editor; screenshot hanya bagian relevan, bukan seluruh layar kode.
+Nomor baris ini berdasarkan file saat panduan dibuat; perubahan kode berikutnya dapat menggesernya.
+
+D. JAWABAN PENDEK UNTUK PERTANYAAN YANG MUNGKIN MUNCUL
+------------------------------------------------------------
+Q: Mengapa tampilan ketiga versi sama?
+A: UI tidak di-redesign, dan ketiganya membaca database demo bersama. Perbedaannya pada penanganan penyimpanan yang gagal.
+
+Q: Apa itu rollback?
+A: Membatalkan perubahan database dalam transaksi yang gagal. Pada update, data kembali ke kondisi sebelum proses tersebut.
+
+Q: Apakah row locking sudah dibuktikan mencegah semua masalah bersamaan?
+A: Belum. Lock update sudah diterapkan, tetapi belum diuji dengan beberapa proses paralel.
+
+Q: Kenapa tes lama gagal?
+A: Empat tes menguji persyaratan pembatalan perubahan ketika terjadi exception. Kode lama tidak memenuhi persyaratan itu; jalur normal tetap lulus.
+
+Q: Apakah data invoice demo ikut dirusak tes?
+A: Tidak. Runner memakai tabel uji r_ di crater_local, terpisah dari database UI crater_re_before.
+
+Q: Apakah ini sudah RE seluruh aplikasi?
+A: Tidak. Ini perancangan ulang terbatas pada workflow penyimpanan invoice; pemindahan method, transaksi, dan guard beserta pembuktiannya.
